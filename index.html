@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أرشيف فلسطين | بحث</title>
+<meta name="theme-color" content="#0b6e3c">
+<meta name="description" content="ابحث في أرشيف الأسماء والعائلات الفلسطينية">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أرشيف فلسطين">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1b1b1b;--mut:#6b6b6b;--ac:#0b6e3c;--bd:#ddd8cc;--err:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#141612;--card:#1e211c;--tx:#eee;--mut:#9a9a9a;--ac:#4cc27f;--bd:#33382f;--err:#f2867f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+header{background:var(--ac);color:#fff;padding:22px 18px;text-align:center}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.9;font-size:.95rem}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:.85rem;color:var(--mut);margin:0 0 4px}
+input{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font-size:1rem}
+input:focus{outline:2px solid var(--ac);border-color:transparent}
+.actions{display:flex;gap:10px;margin-top:14px}
+button{padding:12px;border:0;border-radius:10px;font-size:1rem;cursor:pointer}
+#go{flex:1;background:var(--ac);color:#fff}#clr{background:transparent;border:1px solid var(--bd);color:var(--tx)}
+button:disabled{opacity:.6}
+.msg{margin-top:10px;color:var(--mut);min-height:1.2em}.msg.err{color:var(--err)}
+.person{border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:10px}
+.kv{display:flex;gap:8px;font-size:.92rem;padding:2px 0}.kv b{color:var(--mut);min-width:96px;font-weight:500}
+.hide{display:none}
+header{padding-top:calc(22px + env(safe-area-inset-top,0px))}
+main{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#install{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--ac);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:.95rem}
+#install button{background:var(--ac);color:#fff;padding:8px 16px;white-space:nowrap}
+#install .x{background:transparent;color:var(--mut);padding:4px 8px}
+#offline{background:var(--err);color:#fff;text-align:center;padding:6px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><h1>أرشيف فلسطين</h1><p>ابحث بالاسم أو العائلة أو الأب أو الجد أو الأم</p></header>
+<div id="offline" class="hide">ما في اتصال بالإنترنت، البحث بحتاج نت.</div>
+<main>
+  <div id="install" class="hide"><span id="installTxt">ثبّت التطبيق على جهازك</span><span><button id="installBtn">تثبيت</button><button class="x" id="installX" aria-label="إغلاق">✕</button></span></div>
+  <div class="card">
+    <div class="grid">
+      <div><label>الاسم</label><input id="name"></div>
+      <div><label>اسم الأب</label><input id="father"></div>
+      <div><label>اسم الجد</label><input id="gfather"></div>
+      <div><label>اسم الأم</label><input id="mother"></div>
+      <div style="grid-column:1/-1"><label>العائلة</label><input id="family"></div>
+    </div>
+    <div class="actions"><button id="go">بحث</button><button id="clr" type="button">مسح</button></div>
+    <div class="msg" id="msg">عبّي حقلين أو أكثر للحصول على نتائج أدق.</div>
+  </div>
+  <div id="results"></div>
+</main>
+
+<script>
+// إذا رفعت الموقع على نفس السيرفر (zezsoft.xyz) خلّيها فاضية.
+// على دومين ثاني: "https://zezsoft.xyz" + تفعيل CORS في ملفات الـ PHP.
+const BASE = "";
+const API = BASE + "/PSApp/PsArchive/";
+const $ = id => document.getElementById(id);
+const FIELDS = ["name","father","gfather","mother","family"];
+
+// كل مجموعة حقول ← ملف الـ PHP المقابل (مستخرجة من كود التطبيق)
+const ROUTES = {
+  "family":"getFamily.php",
+  "family,father":"getFF.php",
+  "father,family,gfather":"getFGF.php",
+  "family,name":"getNF.php",
+  "family,father,name":"getPFF.php",
+  "family,father,gfather,name":"getNFGF.php",
+  "father,name":"getNFather.php",
+  "family,gfather,name":"getPFgF.php",
+  "family,gfather":"getGFF.php",
+  "father,gfather":"getNFNGF.php",
+  "father,mother":"getNFNM.php",
+  "family,mother":"getNMF.php",
+  "mother,name":"getNPNM.php",
+  "gfather,name":"getNPNGF.php"
+};
+
+function msg(t, err){ const m=$("msg"); m.textContent=t; m.className="msg"+(err?" err":""); }
+
+async function search(){
+  const data = {};
+  FIELDS.forEach(f => { const v=$(f).value.trim(); if(v) data[f]=v; });
+  const key = Object.keys(data).sort().join(",");
+  if(!key){ return msg("اكتب على الأقل حقل واحد.", true); }
+  const file = ROUTES[key];
+  if(!file){ return msg("هاي التركيبة غير مدعومة. جرّب تضيف أو تشيل حقل (مثلاً الاسم + العائلة).", true); }
+  $("go").disabled = true; msg("جاري البحث…"); $("results").innerHTML = "";
+  try{
+    const r = await fetch(API + file, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(data)});
+    const j = JSON.parse(await r.text());
+    render(j.psarchive);
+  }catch(e){ msg("تعذّر الاتصال بالسيرفر. حاول مرة ثانية.", true); }
+  $("go").disabled = false;
+}
+
+function render(rows){
+  const box = $("results");
+  if(!rows || !rows.length){ return msg("ما لقينا نتائج."); }
+  msg("عدد النتائج: " + rows.length);
+  rows.forEach(p => {
+    const d = document.createElement("div"); d.className = "person";
+    Object.entries(p).forEach(([k,v]) => {
+      if(v === null || v === "") return;
+      const kv = document.createElement("div"); kv.className = "kv";
+      const b = document.createElement("b"); b.textContent = k;
+      const s = document.createElement("span"); s.textContent = v;
+      kv.append(b, s); d.append(kv);
+    });
+    box.append(d);
+  });
+}
+
+$("go").onclick = search;
+$("clr").onclick = () => { FIELDS.forEach(f => $(f).value=""); $("results").innerHTML=""; msg("عبّي حقلين أو أكثر للحصول على نتائج أدق."); };
+document.addEventListener("keydown", e => { if(e.key==="Enter") search(); });
+
+// ===== PWA =====
+if("serviceWorker" in navigator){ window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+let deferred = null;
+const dismissed = () => { try{ return localStorage.getItem("ps_install_x")==="1"; }catch(e){ return false; } };
+function showInstall(txt, withBtn){
+  if(standalone || dismissed()) return;
+  $("installTxt").textContent = txt;
+  $("installBtn").classList.toggle("hide", !withBtn);
+  $("install").classList.remove("hide");
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; showInstall("ثبّت التطبيق على جهازك", true); });
+$("installBtn").onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("install").classList.add("hide"); };
+$("installX").onclick = () => { $("install").classList.add("hide"); try{ localStorage.setItem("ps_install_x","1"); }catch(e){} };
+window.addEventListener("appinstalled", () => $("install").classList.add("hide"));
+// آيفون ما فيه زر تثبيت تلقائي، فبنعرض تعليمات
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)) showInstall("للتثبيت: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»", false);
+
+const setOnline = () => $("offline").classList.toggle("hide", navigator.onLine);
+addEventListener("online", setOnline); addEventListener("offline", setOnline); setOnline();
+</script>
+</body>
+</html>
