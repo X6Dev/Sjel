@@ -1,5 +1,5 @@
 // غيّر رقم النسخة كلما عدّلت ملفات الموقع ليتحدّث عند المستخدمين
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = "ps-archive-" + VERSION;
 const SHELL = ["./", "index.html", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 

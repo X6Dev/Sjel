@@ -98,11 +98,26 @@ async function search(){
   const file = ROUTES[key];
   if(!file){ return msg("هاي التركيبة غير مدعومة. جرّب تضيف أو تشيل حقل (مثلاً الاسم + العائلة).", true); }
   $("go").disabled = true; msg("جاري البحث…"); $("results").innerHTML = "";
+  const url = API + file;
   try{
-    const r = await fetch(API + file, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(data)});
-    const j = JSON.parse(await r.text());
+    let r;
+    try{
+      r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(data)});
+    }catch(netErr){
+      throw new Error("ما قدر المتصفح يوصل للسيرفر (النت، أو حجب CORS، أو http/https، أو السيرفر واقف).\nالرابط: " + new URL(url, location.href).href);
+    }
+    const txt = await r.text();
+    if(!r.ok) throw new Error("السيرفر رد بخطأ HTTP " + r.status + "\nالرابط: " + r.url + "\n" + txt.slice(0,150));
+    let j;
+    try{ j = JSON.parse(txt); }catch(pe){ throw new Error("السيرفر رد بشي مش JSON:\n" + txt.slice(0,200)); }
     render(j.psarchive);
-  }catch(e){ msg("تعذّر الاتصال بالسيرفر. حاول مرة ثانية.", true); }
+  }catch(e){
+    msg("تعذّر البحث. التفاصيل:", true);
+    const pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;word-break:break-all;direction:ltr;text-align:left;font-size:.8rem;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-top:10px";
+    pre.textContent = e.message + (location.protocol==="file:" ? "\n\n⚠ الصفحة مفتوحة كملف محلي (file://). لازم ترفعها على السيرفر." : "");
+    $("results").append(pre);
+  }
   $("go").disabled = false;
 }
 
